@@ -664,12 +664,22 @@ public final class SinkWorker implements Runnable {
             metrics.latencyMicros(nowMicros - e.sourceTsMicros());
             long[] agg = perRoute.computeIfAbsent(
                     e.sourceId() + '\u0000' + e.table() + '\u0000' + w.route().stageTarget(), k -> new long[] {0, 0, -1});
-            agg[0]++;
             agg[1] = Math.max(agg[1], e.sourceTsMicros());
             if (e.lsn() != null) {
                 agg[2] = Math.max(agg[2], e.lsn());
             }
         }
+        Map<String, Long> savedPerTable = new HashMap<>();
+        for (WarehouseWriter.Applied a : applied) {
+            savedPerTable.merge(a.table(), a.rows(), Long::sum);
+            perRoute.get(a.sourceId() + '\u0000' + a.table() + '\u0000' + a.target())[0] += a.rows();
+        }
+        perTable.forEach((table, v) -> {
+            long saved = savedPerTable.getOrDefault(table, 0L);
+            v[2] += v[1] - saved;
+            v[1] = saved;
+        });
+        perRoute.values().removeIf(v -> v[0] == 0);
         perRoute.forEach((k, v) -> {
             String[] parts = k.split("\u0000", 3);
             progress.applied(parts[0], parts[1], parts[2], v[0], v[1], v[2] >= 0 ? v[2] : null);

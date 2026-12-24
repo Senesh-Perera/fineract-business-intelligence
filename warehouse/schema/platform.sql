@@ -1236,10 +1236,12 @@ AS $$
         || ARRAY['_source_generation', '_source_lsn', '_source_ts', '_op', '_unavailable', '_owner_epoch', '_target']
 $$;
 
+DROP FUNCTION IF EXISTS meta.apply_staged_batch(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION meta.apply_staged_batch(p_table TEXT, p_engine TEXT)
-RETURNS TABLE (target TEXT, rows_applied BIGINT, rows_deleted BIGINT)
+RETURNS TABLE (target TEXT, rows_applied BIGINT, rows_deleted BIGINT, source_id TEXT)
 LANGUAGE plpgsql
 AS $$
+#variable_conflict use_column
 DECLARE
     c meta.table_contract%ROWTYPE;
     v_stage TEXT;
@@ -1254,12 +1256,11 @@ DECLARE
     v_guard TEXT;
     v_dedup TEXT;
     v_log TEXT;
-    v_applied BIGINT;
-    v_deleted BIGINT;
+    v_counts JSONB;
+    v_more JSONB;
     v_has_unavailable BOOLEAN;
     v_pk TEXT;
     v_rc BIGINT;
-    v_deleted2 BIGINT;
     v_merge_cols TEXT;
     v_unavail_expr TEXT;
     v_contrib_replay_expr TEXT;
@@ -1523,16 +1524,18 @@ BEGIN
                     _ingest_engine = EXCLUDED._ingest_engine,
                     _is_deleted = EXCLUDED._is_deleted
                 WHERE %8$s
-                RETURNING t.*
+                RETURNING t.*, COALESCE(old._source_lsn IS NOT NULL AND (old._source_generation, old._source_lsn) = (new._source_generation, new._source_lsn), FALSE) AS _is_repeat
             )%11$s%9$s
-            SELECT COUNT(*), COUNT(*) FILTER (WHERE _is_deleted) FROM applied
+            SELECT COALESCE(jsonb_object_agg(source_id, jsonb_build_array(n, d)), '{}'::jsonb) FROM (
+                SELECT source_id, COUNT(*) AS n, COUNT(*) FILTER (WHERE _is_deleted) AS d
+                FROM applied WHERE NOT _is_repeat GROUP BY source_id) x
         $q$,
             v_dedup, v_schema, c.raw_table, v_cols, v_sel_cols, v_pk, v_set,
             format(v_guard, 'EXCLUDED'),
             CASE WHEN v_use_log THEN ', logged AS (' || v_log || ')' ELSE '' END,
             v_old_sql,
             v_replay_upd
-        ) INTO v_applied, v_deleted USING p_engine, v_target;
+        ) INTO v_counts USING p_engine, v_target;
 
         IF v_has_unavailable THEN
             EXECUTE format($q$
@@ -1547,7 +1550,7 @@ BEGIN
                     FROM dedup d
                     WHERE cardinality(d._unavailable) > 0
                     ON CONFLICT (source_id, tenant_id, %6$s) DO NOTHING
-                    RETURNING t.*
+                    RETURNING t.*, FALSE AS _is_repeat
                 ),
                 upd AS (
                     UPDATE %2$I.%3$I AS t
@@ -1562,19 +1565,21 @@ BEGIN
                     WHERE cardinality(d._unavailable) > 0
                       AND t.source_id = d.source_id AND t.tenant_id = d.tenant_id AND t.%6$s = d.%6$s
                       AND %8$s
-                    RETURNING t.*
+                    RETURNING t.*, COALESCE(old._source_lsn IS NOT NULL AND (old._source_generation, old._source_lsn) = (new._source_generation, new._source_lsn), FALSE) AS _is_repeat
                 ),
                 applied AS (SELECT * FROM ins UNION ALL SELECT * FROM upd)%11$s%9$s
-                SELECT COUNT(*), COUNT(*) FILTER (WHERE _is_deleted) FROM applied
+                SELECT COALESCE(jsonb_object_agg(source_id, jsonb_build_array(n, d)), '{}'::jsonb) FROM (
+                SELECT source_id, COUNT(*) AS n, COUNT(*) FILTER (WHERE _is_deleted) AS d
+                FROM applied WHERE NOT _is_repeat GROUP BY source_id) x
             $q$,
                 v_dedup, v_schema, c.raw_table, v_cols, v_sel_cols, v_pk, v_set_unavailable,
                 format(v_guard, 'd'),
                 CASE WHEN v_use_log THEN ', logged AS (' || v_log || ')' ELSE '' END,
                 v_old_sql,
                 v_replay_upd_unavail
-            ) INTO v_rc, v_deleted2 USING p_engine, v_target;
-            v_applied := v_applied + v_rc;
-            v_deleted := v_deleted + v_deleted2;
+            ) INTO v_more USING p_engine, v_target;
+        ELSE
+            v_more := '{}'::jsonb;
         END IF;
 
         IF p_engine = 'KAFKA' AND v_has_replays THEN
@@ -1614,12 +1619,10 @@ BEGIN
             END IF;
         END IF;
 
-        IF v_applied > 0 THEN
-            target := v_target;
-            rows_applied := v_applied;
-            rows_deleted := v_deleted;
-            RETURN NEXT;
-        END IF;
+        RETURN QUERY
+            SELECT v_target, SUM((x.v ->> 0)::bigint)::bigint, SUM((x.v ->> 1)::bigint)::bigint, x.k
+            FROM (SELECT * FROM jsonb_each(v_counts) AS a(k, v) UNION ALL SELECT * FROM jsonb_each(v_more) AS b(k, v)) x
+            GROUP BY x.k ORDER BY x.k;
     END LOOP;
 END;
 $$;

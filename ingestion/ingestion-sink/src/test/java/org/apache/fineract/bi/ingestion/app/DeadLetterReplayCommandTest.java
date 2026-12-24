@@ -456,7 +456,7 @@ public class DeadLetterReplayCommandTest {
             }
             if (predictedOutcomes != null) {
                 return new BatchWriter.PreflightResult(
-                        List.of(new WarehouseWriter.Applied("batch_job_instance", "prod", events.size(), 0)),
+                        List.of(new WarehouseWriter.Applied("source", "batch_job_instance", "prod", events.size(), 0)),
                         predictedOutcomes);
             }
             Map<ReplayIdentity, ReplayOutcome> outcomes = new HashMap<>();
@@ -466,7 +466,7 @@ public class DeadLetterReplayCommandTest {
                 }
             }
             return new BatchWriter.PreflightResult(
-                    List.of(new WarehouseWriter.Applied("batch_job_instance", "prod", events.size(), 0)),
+                    List.of(new WarehouseWriter.Applied("source", "batch_job_instance", "prod", events.size(), 0)),
                     outcomes);
         }
     }

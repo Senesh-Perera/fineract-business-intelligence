@@ -61,7 +61,7 @@ public final class WarehouseWriter implements BatchWriter {
         this.engine = engine;
     }
 
-    public record Applied(String table, String target, long rows, long deletes) {
+    public record Applied(String sourceId, String table, String target, long rows, long deletes) {
     }
 
     public WriteResult write(Connection c, Collection<RoutedEvent> events, Collection<PartitionOffset> offsets,
@@ -122,12 +122,13 @@ public final class WarehouseWriter implements BatchWriter {
             createStage(c, table);
             copy.copyIn(copySql(table), new StringReader(encode(table, entry.getValue())));
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT target, rows_applied, rows_deleted FROM meta.apply_staged_batch(?, ?)")) {
+                    "SELECT target, rows_applied, rows_deleted, source_id FROM meta.apply_staged_batch(?, ?)")) {
                 ps.setString(1, table.tableName());
                 ps.setString(2, engine);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        applied.add(new Applied(table.tableName(), rs.getString(1), rs.getLong(2), rs.getLong(3)));
+                        applied.add(new Applied(rs.getString(4), table.tableName(), rs.getString(1),
+                                rs.getLong(2), rs.getLong(3)));
                     }
                 }
             }
