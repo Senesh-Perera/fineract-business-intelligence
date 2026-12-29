@@ -104,6 +104,12 @@ SELECT id, code, decimal_places, currency_multiplesof, display_symbol, name, int
     '1970-01-01 00:00:00+00'::timestamptz AS last_modified_on_utc
 FROM public.m_currency;
 
+CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_group AS
+SELECT id, office_id,
+    '1970-01-01 00:00:00+00'::timestamptz AS created_on_utc,
+    '1970-01-01 00:00:00+00'::timestamptz AS last_modified_on_utc
+FROM public.m_group;
+
 CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_client AS
 SELECT id, account_no, external_id, status_enum, activation_date, office_joining_date, office_id, staff_id, gender_cv_id, date_of_birth, legal_form_enum, submittedon_date, updated_on, created_on_utc, last_modified_on_utc
 FROM public.m_client;
@@ -115,7 +121,8 @@ SELECT id, short_name, currency_code, currency_digits, currency_multiplesof, pri
 FROM public.m_product_loan;
 
 CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_loan AS
-SELECT id, account_no, external_id, client_id, product_id, loan_status_id, loan_type_enum, currency_code, currency_digits, currency_multiplesof, principal_amount_proposed, principal_amount, approved_principal, net_disbursal_amount, annual_nominal_interest_rate, nominal_interest_rate_per_period, interest_method_enum, interest_calculated_in_period_enum, term_frequency, term_period_frequency_enum, repay_every, repayment_period_frequency_enum, number_of_repayments, amortization_method_enum, submittedon_date, approvedon_date, expected_disbursedon_date, expected_firstrepaymenton_date, disbursedon_date, expected_maturedon_date, maturedon_date, principal_disbursed_derived, principal_repaid_derived, principal_writtenoff_derived, principal_outstanding_derived, interest_charged_derived, interest_repaid_derived, interest_writtenoff_derived, interest_outstanding_derived, fee_charges_outstanding_derived, penalty_charges_outstanding_derived, total_expected_repayment_derived, total_repayment_derived, total_writtenoff_derived, total_outstanding_derived, loan_counter, is_npa, created_on_utc, last_modified_on_utc
+SELECT id, account_no, external_id, client_id, product_id, loan_status_id, loan_type_enum, currency_code, currency_digits, currency_multiplesof, principal_amount_proposed, principal_amount, approved_principal, net_disbursal_amount, annual_nominal_interest_rate, nominal_interest_rate_per_period, interest_method_enum, interest_calculated_in_period_enum, term_frequency, term_period_frequency_enum, repay_every, repayment_period_frequency_enum, number_of_repayments, amortization_method_enum, submittedon_date, approvedon_date, expected_disbursedon_date, expected_firstrepaymenton_date, disbursedon_date, expected_maturedon_date, maturedon_date, principal_disbursed_derived, principal_repaid_derived, principal_writtenoff_derived, principal_outstanding_derived, interest_charged_derived, interest_repaid_derived, interest_writtenoff_derived, interest_outstanding_derived, fee_charges_outstanding_derived, penalty_charges_outstanding_derived, total_expected_repayment_derived, total_repayment_derived, total_writtenoff_derived, total_outstanding_derived, loan_counter, is_npa, created_on_utc, last_modified_on_utc,
+    group_id
 FROM public.m_loan;
 
 CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_loan_transaction AS

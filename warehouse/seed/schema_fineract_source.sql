@@ -60,6 +60,13 @@ CREATE TABLE public.m_currency (
     internationalized_name_code character varying(50) NOT NULL
 );
 
+CREATE TABLE public.m_group (
+    id bigint NOT NULL,
+    office_id bigint NOT NULL,
+    level_id integer NOT NULL,
+    display_name character varying(100) NOT NULL
+);
+
 CREATE TABLE public.m_client (
     id bigint NOT NULL,
     account_no character varying(20) NOT NULL,
@@ -454,6 +461,8 @@ ALTER TABLE ONLY public.m_currency
     ADD CONSTRAINT m_currency_pkey PRIMARY KEY (id);
 ALTER TABLE ONLY public.m_currency
     ADD CONSTRAINT m_currency_code_key UNIQUE (code);
+ALTER TABLE ONLY public.m_group
+    ADD CONSTRAINT m_group_pkey PRIMARY KEY (id);
 ALTER TABLE ONLY public.m_client
     ADD CONSTRAINT m_client_pkey PRIMARY KEY (id);
 ALTER TABLE ONLY public.m_client

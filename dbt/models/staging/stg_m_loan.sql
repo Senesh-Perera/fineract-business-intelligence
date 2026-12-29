@@ -25,6 +25,7 @@ select
     account_no as loan_account_no,
     external_id as loan_external_id,
     client_id,
+    group_id,
     product_id,
     loan_status_id,
     loan_type_enum,

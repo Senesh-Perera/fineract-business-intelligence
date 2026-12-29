@@ -15,10 +15,11 @@
 
 BEGIN;
 
-DELETE FROM public.m_loan_delinquency_tag_history WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100);
-DELETE FROM public.m_loan_transaction               WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100);
-DELETE FROM public.m_loan_repayment_schedule        WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100);
-DELETE FROM public.m_loan                           WHERE client_id >= 100;
+DELETE FROM public.m_loan_delinquency_tag_history WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100 OR group_id >= 100);
+DELETE FROM public.m_loan_transaction               WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100 OR group_id >= 100);
+DELETE FROM public.m_loan_repayment_schedule        WHERE loan_id IN (SELECT id FROM public.m_loan WHERE client_id >= 100 OR group_id >= 100);
+DELETE FROM public.m_loan                           WHERE client_id >= 100 OR group_id >= 100;
+DELETE FROM public.m_group                          WHERE id >= 100;
 DELETE FROM public.m_client                         WHERE id >= 100;
 DELETE FROM public.m_product_loan                   WHERE id >= 100;
 DELETE FROM public.m_delinquency_bucket_mappings    WHERE id >= 100;
@@ -32,6 +33,9 @@ INSERT INTO public.m_office (id, parent_id, hierarchy, external_id, name, openin
 VALUES
     (101, 1, '.1.101.', 'OFF-NB', 'North Branch', '2019-04-01'),
     (102, 1, '.1.102.', 'OFF-SB', 'South Branch', '2019-07-01');
+
+INSERT INTO public.m_group (id, office_id, level_id, display_name)
+VALUES (101, 101, 2, 'Group 101');
 
 INSERT INTO public.m_delinquency_bucket (id, name, created_by, created_on_utc, version, last_modified_by, last_modified_on_utc)
 VALUES (101, 'Standard Portfolio Delinquency Bucket', 1, NOW(), 1, 1, NOW());
@@ -256,7 +260,8 @@ FROM (VALUES
 (141, 35, 101, 1, 11000, '2026-05-10',  0, 12, 0.18),
 (142, 76, 102, 2,  8000, '2026-05-10',  0, 18, 0.14),
 (143, 36, 101, 3, 20000, '2026-06-10',  0, 18, 0.12),
-(144, 36, 101, 1, 10000, '2026-06-10',  0, 12, 0.18)
+(144, 36, 101, 1, 10000, '2026-06-10',  0, 12, 0.18),
+(145, NULL::int, 101, 1, 15000, '2026-06-10', 45, 12, 0.18)
 ) AS t(loan_id, client_id, office_id, product_id, principal, disburse_date, overdue_days, term_months, annual_rate);
 
 ALTER TABLE tmp_loan ADD COLUMN vintage_months  int;
@@ -412,7 +417,7 @@ FROM tmp_loan l
 WHERE l.overdue_days >= 45;
 
 INSERT INTO public.m_loan (
-    id, account_no, client_id, product_id,
+    id, account_no, client_id, group_id, product_id,
     loan_status_id, loan_type_enum,
     currency_code, currency_digits, currency_multiplesof,
     principal_amount_proposed, principal_amount,
@@ -447,7 +452,7 @@ INSERT INTO public.m_loan (
 SELECT
     l.loan_id,
     'LN' || LPAD(l.loan_id::text, 7, '0'),
-    l.client_id, l.product_id,
+    l.client_id, CASE WHEN l.client_id IS NULL THEN 101 END, l.product_id,
     300, 1,
     'USD', 2, 0,
     l.principal_amount, l.principal_amount,

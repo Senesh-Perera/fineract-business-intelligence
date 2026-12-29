@@ -1,7 +1,7 @@
 {
   "_license": "Licensed to the Apache Software Foundation (ASF) under one or more contributor license agreements. See the NOTICE file distributed with this work for additional information regarding copyright ownership. The ASF licenses this file to You under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License. You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.",
   "_doc": "Single source of truth for every ingested Fineract table. Read by the warehouse DDL provisioner (meta.provision_raw_tables), the Python extractor, the Java CDC sink, the Debezium connector builder and the load generator. Column 'cdc' lists base-table column candidates (first present wins); 'synthetic' columns are written as NULL by every engine so both engines produce identical raw rows.",
-  "contract_version": 2,
+  "contract_version": 3,
   "topic_prefix": "fineract.cdc",
   "source_schema": "public",
   "tables": [
@@ -38,6 +38,20 @@
         {"name": "display_symbol", "type": "text"},
         {"name": "name", "type": "text"},
         {"name": "internationalized_name_code", "type": "text"},
+        {"name": "created_on_utc", "type": "timestamptz", "synthetic": true},
+        {"name": "last_modified_on_utc", "type": "timestamptz", "synthetic": true}
+      ]
+    },
+    {
+      "table_name": "m_group",
+      "raw_table": "raw_m_group",
+      "primary_key": "id",
+      "python_cursor": null,
+      "kafka_partitions": 1,
+      "change_tracking": {"entity": "group", "key": "id", "date": null, "history_columns": ["office_id"]},
+      "columns": [
+        {"name": "id", "type": "bigint"},
+        {"name": "office_id", "type": "bigint"},
         {"name": "created_on_utc", "type": "timestamptz", "synthetic": true},
         {"name": "last_modified_on_utc", "type": "timestamptz", "synthetic": true}
       ]
@@ -104,12 +118,13 @@
       "primary_key": "id",
       "python_cursor": "last_modified_on_utc",
       "kafka_partitions": 24,
-      "change_tracking": {"entity": "loan", "key": "id", "date": "disbursedon_date", "history_columns": ["client_id", "product_id", "currency_code", "loan_status_id", "principal_amount", "principal_disbursed_derived", "total_expected_repayment_derived", "disbursedon_date", "maturedon_date", "expected_maturedon_date", "is_npa"]},
+      "change_tracking": {"entity": "loan", "key": "id", "date": "disbursedon_date", "history_columns": ["client_id", "group_id", "product_id", "currency_code", "loan_status_id", "principal_amount", "principal_disbursed_derived", "total_expected_repayment_derived", "disbursedon_date", "maturedon_date", "expected_maturedon_date", "is_npa"]},
       "columns": [
         {"name": "id", "type": "bigint"},
         {"name": "account_no", "type": "text"},
         {"name": "external_id", "type": "text"},
         {"name": "client_id", "type": "bigint"},
+        {"name": "group_id", "type": "bigint"},
         {"name": "product_id", "type": "bigint"},
         {"name": "loan_status_id", "type": "smallint"},
         {"name": "loan_type_enum", "type": "smallint"},

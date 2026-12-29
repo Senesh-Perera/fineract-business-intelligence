@@ -62,7 +62,7 @@ done
 
 echo ""
 echo "--- Raw Layer Data ---"
-RAW_TABLES=(raw_m_loan raw_m_client raw_m_office raw_m_product_loan raw_m_loan_transaction raw_m_loan_delinquency_tag_history raw_m_currency raw_m_delinquency_range raw_m_delinquency_bucket raw_m_delinquency_bucket_mappings raw_batch_job_execution)
+RAW_TABLES=(raw_m_loan raw_m_client raw_m_group raw_m_office raw_m_product_loan raw_m_loan_transaction raw_m_loan_delinquency_tag_history raw_m_currency raw_m_delinquency_range raw_m_delinquency_bucket raw_m_delinquency_bucket_mappings raw_batch_job_execution)
 for table in "${RAW_TABLES[@]}"; do
   count=$(docker compose -f "${COMPOSE_FILE}" exec -T warehouse psql -U "${WAREHOUSE_LOADER_USER}" -d "${WAREHOUSE_DB_NAME}" -tAc \
     "SELECT COUNT(*) FROM raw.${table}" 2>/dev/null)

@@ -268,6 +268,7 @@ PostgreSQL database: analytics
 ├── schema: raw          (managed by extractor)
 │     raw.raw_m_loan
 │     raw.raw_m_client
+│     raw.raw_m_group
 │     raw.raw_m_office
 │     raw.raw_m_currency
 │     raw.raw_m_product_loan
@@ -292,6 +293,7 @@ PostgreSQL database: analytics
 │                                 adds client_hash (HMAC-SHA256 pseudonym, see §5)
 │                                 and age_band
 │     staging.stg_m_office
+│     staging.stg_m_group      ← adds group_hash, the borrower id of a group loan
 │     staging.stg_m_product_loan
 │     staging.stg_m_loan_transaction
 │     staging.stg_m_loan_repayment_schedule

@@ -15,7 +15,7 @@
 
 -- depends_on: {{ ref('int_snapshot_scope') }}
 -- depends_on: {{ ref('stg_m_loan') }}
--- depends_on: {{ ref('stg_m_client') }}
+-- depends_on: {{ ref('int_loan_owner') }}
 -- depends_on: {{ ref('int_change_window') }}
 {{
     config(

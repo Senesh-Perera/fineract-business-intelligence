@@ -31,6 +31,7 @@ loans as (
         tenant_id,
         loan_id,
         client_id,
+        group_id,
         disbursedon_date,
         case
             when loan_status_id in (600, 601, 602) then coalesce(maturedon_date, current_date)
@@ -102,6 +103,24 @@ scope_rows as (
             and c.tenant_id = l.tenant_id
             and c.entity_id = l.client_id
     where c.entity = 'client'
+
+    union all
+
+    select
+        l.source_id,
+        l.tenant_id,
+        l.loan_id,
+        date '1900-01-01' as from_date,
+        false as is_roll_forward
+    from changes c
+    inner join loans l
+        on
+            c.source_id = l.source_id
+            and c.tenant_id = l.tenant_id
+            and c.entity_id = l.group_id
+    where
+        c.entity = 'group'
+        and l.client_id is null
 
     union all
 

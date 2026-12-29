@@ -44,6 +44,10 @@ sources:
           Reference table of currencies configured in Fineract including
           display symbols, decimal places, and internationalisation codes.
 
+      - name: raw_m_group
+        description: >
+          Fineract groups and centers. Only the office of each is ingested.
+
       - name: raw_m_client
         description: >
           Individual or legal-entity clients registered in Fineract.
@@ -119,7 +123,7 @@ sources:
     description: Ingestion platform state (change log, cursors) used for incremental builds.
     tables:
       - name: entity_change_log
-        description: Business entities touched by each applied batch (loan, client, global, source).
+        description: Business entities touched by each applied batch (loan, client, group, global, source).
       - name: source_registry
         description: Registered source databases and their lifecycle state.
       - name: dbt_mart_cursor

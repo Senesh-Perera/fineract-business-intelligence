@@ -98,6 +98,17 @@ AS $$
         'hex')
 $$;
 
+CREATE OR REPLACE FUNCTION meta.group_hash(p_source_id TEXT, p_tenant_id TEXT, p_group_id BIGINT)
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT encode(
+        hmac(convert_to(p_source_id || '::' || p_tenant_id || '::group::' || p_group_id::TEXT, 'UTF8'),
+             (SELECT k.hash_key FROM meta.pii_hash_key k WHERE k.id = 1), 'sha256'),
+        'hex')
+$$;
+
 CREATE OR REPLACE FUNCTION meta.rotate_pii_hash_key()
 RETURNS TIMESTAMPTZ
 LANGUAGE sql
@@ -119,7 +130,7 @@ CREATE TABLE IF NOT EXISTS meta.table_contract (
     primary_key TEXT NOT NULL,
     columns JSONB NOT NULL,
     indexes JSONB NOT NULL DEFAULT '[]'::jsonb,
-    change_entity TEXT CHECK (change_entity IN ('loan', 'client', 'global')),
+    change_entity TEXT CHECK (change_entity IN ('loan', 'client', 'group', 'global')),
     change_key TEXT,
     change_date TEXT,
     contract_version INTEGER NOT NULL,
@@ -127,6 +138,9 @@ CREATE TABLE IF NOT EXISTS meta.table_contract (
 );
 
 ALTER TABLE meta.table_contract ADD COLUMN IF NOT EXISTS change_history_columns JSONB;
+ALTER TABLE meta.table_contract DROP CONSTRAINT IF EXISTS table_contract_change_entity_check;
+ALTER TABLE meta.table_contract ADD CONSTRAINT table_contract_change_entity_check
+    CHECK (change_entity IN ('loan', 'client', 'group', 'global'));
 
 CREATE OR REPLACE FUNCTION meta.assert_identifier(p_value TEXT)
 RETURNS TEXT
@@ -714,13 +728,17 @@ CREATE TABLE IF NOT EXISTS meta.entity_change_log (
     change_id BIGINT NOT NULL DEFAULT 0,
     source_id TEXT NOT NULL,
     tenant_id TEXT NOT NULL,
-    entity TEXT NOT NULL CHECK (entity IN ('loan', 'client', 'global', 'source')),
+    entity TEXT NOT NULL CHECK (entity IN ('loan', 'client', 'group', 'global', 'source')),
     entity_id BIGINT NOT NULL,
     min_affected_date DATE NOT NULL,
     changed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     txid xid8 NOT NULL DEFAULT pg_current_xact_id(),
     PRIMARY KEY (changed_at, change_id)
 ) PARTITION BY RANGE (changed_at);
+
+ALTER TABLE meta.entity_change_log DROP CONSTRAINT IF EXISTS entity_change_log_entity_check;
+ALTER TABLE meta.entity_change_log ADD CONSTRAINT entity_change_log_entity_check
+    CHECK (entity IN ('loan', 'client', 'group', 'global', 'source'));
 
 CREATE SEQUENCE IF NOT EXISTS meta.entity_change_log_change_id_seq;
 ALTER TABLE meta.entity_change_log ALTER COLUMN change_id SET DEFAULT nextval('meta.entity_change_log_change_id_seq');
@@ -1397,7 +1415,7 @@ BEGIN
         );
     END IF;
 
-    IF c.change_entity IN ('loan', 'client') THEN
+    IF c.change_entity IN ('loan', 'client', 'group') THEN
         IF c.change_history_columns IS NULL OR jsonb_array_length(c.change_history_columns) = 0 THEN
             v_hist := 'TRUE';
         ELSE
@@ -1425,10 +1443,10 @@ BEGIN
         ELSE
             v_log := format(
                 'INSERT INTO meta.entity_change_log (source_id, tenant_id, entity, entity_id, min_affected_date) '
-                || 'SELECT a.source_id, a.tenant_id, ''client'', a.%1$I, DATE ''1900-01-01'' '
+                || 'SELECT a.source_id, a.tenant_id, %4$L, a.%1$I, DATE ''1900-01-01'' '
                 || 'FROM applied a LEFT JOIN old o ON o.source_id = a.source_id AND o.tenant_id = a.tenant_id '
                 || 'AND o.%2$I = a.%2$I WHERE a.%1$I IS NOT NULL AND %3$s RETURNING 1',
-                c.change_key, c.primary_key, v_changed);
+                c.change_key, c.primary_key, v_changed, c.change_entity);
         END IF;
     ELSIF c.change_entity = 'global' THEN
         v_old := '';

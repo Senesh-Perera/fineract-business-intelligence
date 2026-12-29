@@ -256,7 +256,7 @@ Start the container:
 docker compose up -d fineract-db
 ```
 
-Wait for it to report healthy (`docker compose ps fineract-db`), then create the schema and seed demo data — 80 clients, 144 loans across 3 offices (head office + North Branch + South Branch) and 4 products, with enough history to populate every delinquency bucket:
+Wait for it to report healthy (`docker compose ps fineract-db`), then create the schema and seed demo data — 80 clients, 145 loans (one of them a group loan) across 3 offices (head office + North Branch + South Branch) and 4 products, with enough history to populate every delinquency bucket:
 
 ```bash
 docker exec -i fineract-bi-fineract-db psql -U root -d fineract_default \

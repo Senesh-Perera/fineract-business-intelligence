@@ -135,9 +135,13 @@ models:
         tests:
           - not_null
       - name: client_hash
-        description: Pseudonymised client identifier.
+        description: >
+          Pseudonymised borrower identifier: the client, or the group for a
+          group loan. Only client hashes exist in dim_client.
         tests:
           - relationships:
+              config:
+                where: "client_id is not null"
               to: ref('dim_client')
               field: client_hash
       - name: office_id

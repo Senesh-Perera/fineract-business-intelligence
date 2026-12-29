@@ -139,7 +139,7 @@ Python-only deployments do not need Kafka. Nothing in the CDC stack starts unles
 
 1. **One write path for both engines.** Identical rows regardless of engine.
 2. **Ownership as data, with a fencing epoch.** The database itself rejects a writer that is out of date.
-3. **One Kafka topic per table, shared by all sources.** A thousand sources do not need thirteen thousand topics. Messages are keyed by row id so one row stays in order.
+3. **One Kafka topic per table, shared by all sources.** A thousand sources do not need fourteen thousand topics. Messages are keyed by row id so one row stays in order.
 4. **Offsets stored in the warehouse, in the same transaction as the data.** Kafka may redeliver; the result is still exact.
 5. **Soft deletes plus an ordering guard** on `(capture_generation, LSN)`, so a late update cannot resurrect a deleted row.
 6. **Source-qualified keys.** Fineract is database-per-tenant, so ids repeat. Every key is `(source_id, tenant_id, id)`.
@@ -206,6 +206,42 @@ docker compose up -d warehouse fineract-db dbt superset
 Copy `.env.example` to `.env`. Besides the database passwords it now needs `AIRFLOW_FERNET_KEY`, `AIRFLOW_JWT_SECRET`, `AIRFLOW_ADMIN_PASSWORD`, `FBI_CONNECT_USER`, `FBI_CONNECT_PASSWORD`, `WAREHOUSE_ENGINE_USER` and `WAREHOUSE_ENGINE_PASSWORD`. Compose refuses to start without them, so there are no built-in default secrets. The sample file carries development-only values; replace them outside a laptop. `FBI_DEFAULT_SSLMODE=disable` in the sample is also development-only: the code default for source connections is `verify-full`. The Kafka Connect REST port (8083), Kafka's external listener (29092) and Airflow (8080) are published on `127.0.0.1` only. The Kafka Connect REST API also requires HTTP Basic authentication with `FBI_CONNECT_USER` and `FBI_CONNECT_PASSWORD`, and the control plane sends the same credentials. In PowerShell, build the header once per window: `$ch = @{ Authorization = "Basic " + [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("fbi_connect:<connect password>")) }`, then add `-Headers $ch` to every `Invoke-RestMethod` call against port 8083. To run the control-plane commands from the host, also set `$env:FBI_CONNECT_USER="fbi_connect"; $env:FBI_CONNECT_PASSWORD="<connect password>"`.
 
 **Upgrading an existing environment.** Role creation runs only when the warehouse volume is first created. On an existing warehouse, as the admin role: re-apply `warehouse/schema/platform.sql`, create the engine role with the grants in `docker/postgres-warehouse/initdb/002_create_warehouse_roles.sh`, run `GRANT fbi_control_plane TO analytics_loader`, and run `UPDATE meta.source_registry SET secret_ref = 'env:FBI_SRC_DEMO_PASSWORD' WHERE secret_ref = 'env:FINERACT_CDC_PASSWORD'` (and rename the variable wherever you set it). Then recreate `connect` and `sink` and run one `dbt build --full-refresh` (the client hash key and the mart cursors are new). `SELECT meta.scrub_pii()` (admin only) clears date-of-birth values loaded before PII exclusion was switched on.
+
+**Upgrading for group loans (contract version 3).** The contract adds the `m_group` table and `m_loan.group_id`. If Kafka owns any source, first stop the `extractor` service and pause the `fbi_ingestion` DAG, and leave them off until step 3 is done.
+
+1. Re-apply the schema, then load the new contract into the warehouse:
+   ```powershell
+   docker exec fineract-bi-warehouse psql -U analytics_admin -d analytics -q -v ON_ERROR_STOP=1 -f /warehouse-schema/platform.sql
+   ```
+   ```powershell
+   'SELECT meta.load_table_contract(pg_read_file(''/contracts/fineract_tables.json'')::jsonb); SELECT meta.provision_raw_tables();' | docker exec -i fineract-bi-warehouse psql -U analytics_admin -d analytics -v ON_ERROR_STOP=1
+   ```
+2. On each source, refresh the compatibility views (`scripts/bootstrap_source.sh`). A source captured by Kafka also needs `ALTER PUBLICATION fbi_cdc ADD TABLE public.m_group`, and the Kafka login needs `SELECT` on `public.m_group` and, if it also reads the compatibility views, on the new `m_group` view.
+3. Give `m_group` an owner for each source, using the engine that owns the source:
+   - The default source gets one on the next extractor run, from `INGESTION_ENGINE_DEFAULT`. If Kafka owns it, make that run yourself, with the same source settings it already uses (the run saves them) and `INGESTION_ENGINE_DEFAULT=KAFKA`. With the helpers of section 7.2, that is `$env:INGESTION_ENGINE_DEFAULT="KAFKA"`, then `ext incremental --source-id default`.
+   - For other sources, run `register-source` or `register-bulk` again with the same settings and engine. `register-source` replaces a source's labels, so pass the same `--labels`. `register-bulk` clears them, so use `register-source` for a source that has labels.
+4. Load the data again, because loans loaded before the upgrade have no `group_id`. Until then, `dbt build` fails on group loans.
+   - For sources owned by the Python engine, run `python -m extractor.cli backfill --table m_group --table m_loan`.
+   - For sources that Kafka owns or shadows, rebuild the ingestion image, which has the contract built in, and recreate the topic setup and the sink:
+     ```powershell
+     docker compose --profile cdc build kafka-init
+     ```
+     ```powershell
+     docker compose --profile cdc up -d --force-recreate kafka-init sink
+     ```
+     Then take a new snapshot. Run the first command once for each of these sources, then the second, with the control-plane settings of section 6.3 or 7.2 plus `FBI_CONNECT_USER` and `FBI_CONNECT_PASSWORD`:
+     ```powershell
+     python -m controlplane.cli bump-generation --source-id <source id>
+     ```
+     ```powershell
+     python -m controlplane.cli reconcile-connectors
+     ```
+     Repeat `reconcile-connectors` until no connector is waiting to be created. The new snapshot has loaded when `raw.raw_m_group` has rows for each source that has groups, and this returns 0 on the warehouse:
+     ```sql
+     SELECT count(*) FROM raw.raw_m_loan WHERE client_id IS NULL AND group_id IS NULL AND NOT _is_deleted;
+     ```
+     Then run `reconcile-connectors` again until the old connectors and their replication slots are gone (check `pg_replication_slots` on each source). With `FBI_RECONCILER_DROP_STALE_SLOTS=false`, drop each old slot on its source yourself with `SELECT pg_drop_replication_slot('<old slot name>')`.
+5. Run `dbt build --full-refresh`.
 
 **Upgrading for the Pipeline Health dashboard.** `compose.yaml` requires `WAREHOUSE_MONITOR_PASSWORD` for both `warehouse` and `superset` (`WAREHOUSE_MONITOR_USER` defaults to `analytics_monitor`, and `SUPERSET_WAREHOUSE_MONITOR_URI` is derived automatically from `WAREHOUSE_MONITOR_USER`, `WAREHOUSE_MONITOR_PASSWORD`, and `WAREHOUSE_DB_NAME`). Because init scripts do not re-run on an existing warehouse volume, substitute your values for `WAREHOUSE_ADMIN_USER` (default `analytics_admin`), `WAREHOUSE_DB_NAME` (default `analytics`), and `WAREHOUSE_MONITOR_USER` (default `analytics_monitor`) if customized:
 
@@ -379,7 +415,7 @@ docker compose --profile cdc exec kafka /opt/kafka/bin/kafka-topics.sh --bootstr
 (Invoke-RestMethod -Headers $ch "http://localhost:8083/connectors?expand=status").PSObject.Properties | ForEach-Object { "{0}: {1} tasks={2}" -f $_.Name, $_.Value.status.connector.state, (($_.Value.status.tasks | ForEach-Object { $_.state }) -join ",") }
 ```
 
-You should see the 13 `fineract.cdc.<table>` topics plus the housekeeping topics. `describe` shows `PartitionCount: 6` and `ReplicationFactor: 1` on the laptop profile (production: 3 copies).
+You should see the 14 `fineract.cdc.<table>` topics plus the housekeeping topics. `describe` shows `PartitionCount: 6` and `ReplicationFactor: 1` on the laptop profile (production: 3 copies).
 
 ### 6.3 Add a CDC source
 
@@ -403,7 +439,7 @@ $env:WAREHOUSE_DB_HOST="localhost"; $env:WAREHOUSE_DB_PORT="5434"; $env:WAREHOUS
 python -m controlplane.cli --actor you register-source --source-id cdc-src-004 --tenant-id t-004 --region west --host fineract-bi-fineract-db --db fineract_src_004 --user fbi_cdc --secret-ref env:FBI_SRC_DEMO_PASSWORD --engine KAFKA
 ```
 
-This writes one registry row and 13 ownership rows ("KAFKA owns every table").
+This writes one registry row and 14 ownership rows ("KAFKA owns every table").
 
 `--secret-ref` must be an allowed reference, and it is bound to its own source, because a source's `secret_ref` is resolved on the workers and sent to the source's `db_host`. An `env:` reference must be exactly `env:FBI_SRC_<SOURCE_ID>_PASSWORD` (source id upper-cased, `-` written as `_` and `_` as `__`; `cdc-src-004` uses `FBI_SRC_CDC_SRC_004_PASSWORD`), and it must also match `FBI_SECRET_ENV_ALLOWLIST`. A `file:` reference must sit below `FBI_SECRET_DIR/<source_id>/`. A reference listed in `FBI_SHARED_SECRET_REFS` may be used by any source; the sample `.env` lists `env:FBI_SRC_DEMO_PASSWORD` so the demo databases can share one password, and production should leave it empty. Re-registering an existing source with a different host, port, database, user or secret needs `--allow-connection-change`; the onboarding DAG never changes an existing source and validates a new one before writing anything. Kafka Connect applies the same limits (`CONNECT_ENV_ALLOWLIST`, `CONNECT_FILE_ALLOWED_PATHS`). Source connections verify TLS by default; for the local demo database set `$env:FBI_DEFAULT_SSLMODE = "disable"` in the window where you run the control-plane commands.
 
@@ -551,7 +587,7 @@ $q = "SELECT engine, coalesce(shadow_engine,'-') AS shadow, cutover_state, count
 
 ```powershell
 (ext backfill --source-id default | Out-String) | ConvertFrom-Json | Format-Table source_id, status, rows_applied
-wh -c $q          # PYTHON / - / STEADY / 13
+wh -c $q          # PYTHON / - / STEADY / 14
 ```
 
 **2. Start the shadow with Kafka**

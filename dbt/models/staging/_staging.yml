@@ -26,15 +26,17 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [source_id, tenant_id, loan_id]
+      - dbt_utils.expression_is_true:
+          expression: "client_id is not null or group_id is not null"
     columns:
       - name: loan_id
         description: Surrogate primary key — renamed from raw id.
         tests:
           - not_null
       - name: client_id
-        description: Foreign key to stg_m_client.
-        tests:
-          - not_null
+        description: Foreign key to stg_m_client. Null for group loans.
+      - name: group_id
+        description: Foreign key to stg_m_group. Set for group and JLG loans.
       - name: product_id
         description: Foreign key to stg_m_product_loan.
         tests:
@@ -46,6 +48,20 @@ models:
           - accepted_values:
               values: [100, 200, 300, 400, 500, 600, 601, 602, 700]
 
+
+  - name: stg_m_group
+    description: >
+      Fineract groups, used to place group loans under an office.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [source_id, tenant_id, group_id]
+    columns:
+      - name: group_id
+        tests:
+          - not_null
+      - name: office_id
+        tests:
+          - not_null
 
   - name: stg_m_client
     description: >

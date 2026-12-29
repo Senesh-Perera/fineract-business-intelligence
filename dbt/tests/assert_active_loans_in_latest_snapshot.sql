@@ -28,11 +28,11 @@ select
     l.maturedon_date,
     l.principal_outstanding_derived
 from {{ ref('stg_m_loan') }} l
-inner join {{ ref('stg_m_client') }} c
+inner join {{ ref('int_loan_owner') }} c
     on
         l.source_id = c.source_id
         and l.tenant_id = c.tenant_id
-        and l.client_id = c.client_id
+        and l.loan_id = c.loan_id
 inner join latest_snapshot ls
     on l.source_id = ls.source_id
 left join {{ ref('fact_loan_snapshot') }} f

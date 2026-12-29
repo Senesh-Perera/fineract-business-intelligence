@@ -664,7 +664,7 @@ def create_repayment_assets(owner, database: Database) -> None:
             "metric": adhoc_metric("Borrowers", payers_expr),
             "metrics": [adhoc_metric("Borrowers", payers_expr)],
             "number_format": ",d",
-            "subheader": "Unique clients who made a payment (not loan count)",
+            "subheader": "Unique borrowers (clients and groups) who paid",
         }, owner),
         ensure_chart("Repayment Collection Trend", "line", all_ds, {
             "granularity_sqla": "reporting_date",

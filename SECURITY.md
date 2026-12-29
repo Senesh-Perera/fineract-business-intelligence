@@ -178,7 +178,7 @@ This document covers the **fineract-business-intelligence data pipeline and BI l
 1. **Extractor → Fineract source DB:** Read-only replica user (`fineract_reader`). The
    `bi_connector_source` schema provides views that add synthetic `created_on_utc` /
    `last_modified_on_utc` columns for tables that lack them natively (`m_office`,
-   `m_currency`, `m_product_loan`). The extractor queries these views, not the underlying
+   `m_currency`, `m_group`, `m_product_loan`). The extractor queries these views, not the underlying
    tables directly.
 2. **Extractor → Analytics warehouse:** `analytics_loader` role. Writes are scoped to
    the `raw` schema. The loader role has no access to `analytics` schema where the

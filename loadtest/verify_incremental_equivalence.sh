@@ -71,6 +71,9 @@ DELETE FROM m_loan_transaction WHERE id = (SELECT max(id) FROM m_loan_transactio
 -- Move a client to another office (client-level change -> all its loans recomputed).
 UPDATE m_client SET office_id = CASE WHEN office_id = 101 THEN 102 ELSE 101 END, last_modified_on_utc = NOW()
 WHERE id = (SELECT min(id) FROM m_client WHERE id >= 100);
+-- Move a group to another office (group-level change -> its group loans recomputed).
+UPDATE m_group SET office_id = CASE WHEN office_id = 101 THEN 102 ELSE 101 END
+WHERE id = (SELECT min(id) FROM m_group WHERE id >= 100);
 -- Change a schedule installment's obligations date in the past (affects DPD history).
 UPDATE m_loan_repayment_schedule SET obligations_met_on_date = duedate + 45, last_modified_on_utc = NOW(),
        lastmodified_date = NOW()

@@ -29,10 +29,14 @@ unit_tests:
         rows: []
       - input: ref('fact_loan_snapshot')
         rows: []
-      - input: ref('stg_m_client')
+      - input: ref('int_loan_owner')
         rows:
-          - {source_id: a, tenant_id: t, client_id: 1, client_hash: c1, office_id: 1}
-          - {source_id: a, tenant_id: t, client_id: 2, client_hash: c2, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 1, client_hash: c1, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 2, client_hash: c1, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 3, client_hash: c1, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 4, client_hash: c1, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 5, client_hash: c2, office_id: 1}
+          - {source_id: a, tenant_id: t, loan_id: 6, client_hash: g1, office_id: 1}
       - input: ref('stg_m_loan')
         rows:
           - {source_id: a, tenant_id: t, loan_id: 1, client_id: 1, product_id: 1, currency_code: USD}
@@ -40,6 +44,7 @@ unit_tests:
           - {source_id: a, tenant_id: t, loan_id: 3, client_id: 1, product_id: 1, currency_code: INR}
           - {source_id: a, tenant_id: t, loan_id: 4, client_id: 1, product_id: 2, currency_code: USD}
           - {source_id: a, tenant_id: t, loan_id: 5, client_id: 2, product_id: 1, currency_code: USD}
+          - {source_id: a, tenant_id: t, loan_id: 6, product_id: 1, currency_code: USD}
       - input: ref('stg_m_loan_transaction')
         rows:
           - {source_id: a, tenant_id: t, loan_id: 1, transaction_type_enum: 8, transaction_date: 2026-01-01, amount: 100, is_reversed: false}
@@ -52,9 +57,11 @@ unit_tests:
           - {source_id: a, tenant_id: t, loan_id: 5, transaction_type_enum: 8, transaction_date: 2026-01-02, amount: 9, is_reversed: false}
           - {source_id: a, tenant_id: t, loan_id: 1, transaction_type_enum: 8, transaction_date: 2026-01-02, amount: 999, is_reversed: true}
           - {source_id: a, tenant_id: t, loan_id: 1, transaction_type_enum: 8, transaction_date: 2026-01-03, amount: 30, is_reversed: false}
+          - {source_id: a, tenant_id: t, loan_id: 6, transaction_type_enum: 2, transaction_date: 2026-01-03, amount: 40, is_reversed: false}
       - input: ref('stg_m_loan_repayment_schedule')
         rows:
           - {source_id: a, tenant_id: t, loan_id: 1, duedate: 2026-01-03, principal_amount: 500}
+          - {source_id: a, tenant_id: t, loan_id: 6, duedate: 2026-01-03, principal_amount: 60}
       - input: ref('dim_office')
         rows:
           - {source_id: a, tenant_id: t, office_id: 1, office_name: Head Office}
@@ -70,3 +77,4 @@ unit_tests:
         - {reporting_date: 2026-01-02, product_id: 2, currency_code: USD, client_hash: c1, actual_collected_amount: 0, contractually_due_amount: 0, recovery_repayment_amount: "7.000000", recovery_loan_count: 1}
         - {reporting_date: 2026-01-02, product_id: 1, currency_code: USD, client_hash: c2, actual_collected_amount: 0, contractually_due_amount: 0, recovery_repayment_amount: "9.000000", recovery_loan_count: 1}
         - {reporting_date: 2026-01-03, product_id: 1, currency_code: USD, client_hash: c1, actual_collected_amount: 0, contractually_due_amount: 500, recovery_repayment_amount: "30.000000", recovery_loan_count: 1}
+        - {reporting_date: 2026-01-03, product_id: 1, currency_code: USD, client_hash: g1, actual_collected_amount: "40.000000", contractually_due_amount: 60, recovery_repayment_amount: 0, recovery_loan_count: 0}

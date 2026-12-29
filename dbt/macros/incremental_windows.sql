@@ -78,7 +78,7 @@
     select
         w.run_id,
         l.source_id,
-        c.office_id,
+        o.office_id,
         l.product_id,
         min(s.from_date),
         min(s.changed_from)
@@ -88,13 +88,13 @@
             s.source_id = l.source_id
             and s.tenant_id = l.tenant_id
             and s.loan_id = l.loan_id
-    inner join {{ ref('stg_m_client') }} as c
+    inner join {{ ref('int_loan_owner') }} as o
         on
-            l.source_id = c.source_id
-            and l.tenant_id = c.tenant_id
-            and l.client_id = c.client_id
+            l.source_id = o.source_id
+            and l.tenant_id = o.tenant_id
+            and l.loan_id = o.loan_id
     cross join {{ ref('int_change_window') }} as w
-    group by w.run_id, l.source_id, c.office_id, l.product_id
+    group by w.run_id, l.source_id, o.office_id, l.product_id
     {%- endif %}
 {%- endmacro %}
 

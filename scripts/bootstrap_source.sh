@@ -84,6 +84,12 @@ SELECT
     '1970-01-01 00:00:00+00'::timestamptz AS last_modified_on_utc
 FROM public.m_currency;
 
+CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_group AS
+SELECT id, office_id,
+    '1970-01-01 00:00:00+00'::timestamptz AS created_on_utc,
+    '1970-01-01 00:00:00+00'::timestamptz AS last_modified_on_utc
+FROM public.m_group;
+
 CREATE OR REPLACE VIEW ${SOURCE_DB_SCHEMA}.m_client AS
 SELECT
     id, account_no, external_id, status_enum, activation_date,
@@ -126,7 +132,8 @@ SELECT
     total_expected_repayment_derived, total_repayment_derived,
     total_writtenoff_derived, total_outstanding_derived,
     loan_counter, is_npa,
-    created_on_utc, last_modified_on_utc
+    created_on_utc, last_modified_on_utc,
+    group_id
 FROM public.m_loan;
 
 -- Support both Fineract schemas: some expose submitted_on_date while others

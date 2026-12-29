@@ -33,15 +33,14 @@ with loan_dimensions as (
         l.loan_id,
         l.product_id,
         l.currency_code,
-        l.client_id,
-        c.client_hash,
-        c.office_id
+        o.client_hash,
+        o.office_id
     from {{ ref('stg_m_loan') }} as l
-    inner join {{ ref('stg_m_client') }} as c
+    inner join {{ ref('int_loan_owner') }} as o
         on
-            l.source_id = c.source_id
-            and l.tenant_id = c.tenant_id
-            and l.client_id = c.client_id
+            l.source_id = o.source_id
+            and l.tenant_id = o.tenant_id
+            and l.loan_id = o.loan_id
 ),
 
 recompute as (
@@ -74,7 +73,6 @@ transactions as (
         ld.office_id,
         ld.product_id,
         ld.currency_code,
-        ld.client_id,
         ld.client_hash
     from {{ ref('stg_m_loan_transaction') }} as t
     inner join loan_dimensions as ld
@@ -102,7 +100,7 @@ repayment_aggregated as (
         client_hash,
         count(*) as repayment_transaction_count,
         count(distinct loan_id) as repaid_loan_count,
-        count(distinct client_id) as repaying_borrower_count,
+        count(distinct client_hash) as repaying_borrower_count,
         sum(amount) as repayment_amount,
         sum(principal_portion_derived) as principal_collected,
         sum(interest_portion_derived) as interest_collected,

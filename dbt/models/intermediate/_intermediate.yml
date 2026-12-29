@@ -17,6 +17,26 @@
 
 version: 2
 
+models:
+
+  - name: int_loan_owner
+    description: >
+      The borrower and office of each loan: the client, or the group for a
+      group loan. Loans whose office cannot be resolved are left out.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [source_id, tenant_id, loan_id]
+    columns:
+      - name: loan_id
+        tests:
+          - not_null
+      - name: client_hash
+        tests:
+          - not_null
+      - name: office_id
+        tests:
+          - not_null
+
 unit_tests:
 
   - name: closed_loans_are_counted_until_their_closing_date
@@ -36,9 +56,11 @@ unit_tests:
           - {source_id: s1, tenant_id: t1, loan_id: 1, client_id: 1, loan_status_id: 600, disbursedon_date: 2025-01-01, expected_maturedon_date: 2025-03-01, maturedon_date: 2025-03-03}
           - {source_id: s1, tenant_id: t1, loan_id: 2, client_id: 1, loan_status_id: 601, disbursedon_date: 2025-01-01, expected_maturedon_date: 2025-03-01, maturedon_date: 2025-03-01}
           - {source_id: s1, tenant_id: t1, loan_id: 3, client_id: 1, loan_status_id: 601, disbursedon_date: 2025-01-01, expected_maturedon_date: 2025-03-31, maturedon_date: 2025-03-31}
-      - input: ref('stg_m_client')
+      - input: ref('int_loan_owner')
         rows:
-          - {source_id: s1, tenant_id: t1, client_id: 1, office_id: 1}
+          - {source_id: s1, tenant_id: t1, loan_id: 1, office_id: 1}
+          - {source_id: s1, tenant_id: t1, loan_id: 2, office_id: 1}
+          - {source_id: s1, tenant_id: t1, loan_id: 3, office_id: 1}
       - input: ref('stg_m_loan_transaction')
         rows:
           - {source_id: s1, tenant_id: t1, loan_id: 1, loan_transaction_id: 1, transaction_type_enum: 2, transaction_date: 2025-03-03, is_reversed: false}

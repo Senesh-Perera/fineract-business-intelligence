@@ -29,8 +29,8 @@ loan_base as (
         l.tenant_id,
         l.loan_id,
         l.client_id,
-        c.client_hash,
-        c.office_id,
+        o.client_hash,
+        o.office_id,
         l.product_id,
         l.currency_code,
         l.disbursedon_date,
@@ -48,11 +48,11 @@ loan_base as (
             l.source_id = s.source_id
             and l.tenant_id = s.tenant_id
             and l.loan_id = s.loan_id
-    inner join {{ ref('stg_m_client') }} c
+    inner join {{ ref('int_loan_owner') }} o
         on
-            l.source_id = c.source_id
-            and l.tenant_id = c.tenant_id
-            and l.client_id = c.client_id
+            l.source_id = o.source_id
+            and l.tenant_id = o.tenant_id
+            and l.loan_id = o.loan_id
     where l.disbursedon_date is not null
 ),
 

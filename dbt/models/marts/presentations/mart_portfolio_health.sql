@@ -81,15 +81,15 @@ loan_dimensions as (
         l.source_id,
         l.tenant_id,
         l.loan_id,
-        c.office_id,
+        o.office_id,
         l.product_id,
         l.currency_code
     from {{ ref('stg_m_loan') }} as l
-    inner join {{ ref('stg_m_client') }} as c
+    inner join {{ ref('int_loan_owner') }} as o
         on
-            l.source_id = c.source_id
-            and l.tenant_id = c.tenant_id
-            and l.client_id = c.client_id
+            l.source_id = o.source_id
+            and l.tenant_id = o.tenant_id
+            and l.loan_id = o.loan_id
 ),
 
 flow_metrics as (

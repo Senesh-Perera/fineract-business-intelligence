@@ -27,11 +27,11 @@ with expected as (
             s.source_id = l.source_id
             and s.tenant_id = l.tenant_id
             and s.loan_id = l.loan_id
-    inner join {{ ref('stg_m_client') }} c
+    inner join {{ ref('int_loan_owner') }} c
         on
             l.source_id = c.source_id
             and l.tenant_id = c.tenant_id
-            and l.client_id = c.client_id
+            and l.loan_id = c.loan_id
     inner join {{ ref('dim_office') }} o
         on
             c.source_id = o.source_id

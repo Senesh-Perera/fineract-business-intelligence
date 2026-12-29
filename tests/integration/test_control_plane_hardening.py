@@ -57,7 +57,7 @@ def _reachable() -> bool:
 
 pytestmark = pytest.mark.skipif(not _reachable(), reason="warehouse database not reachable")
 
-KEY_TABLES = ["batch_job_instance", "m_loan", "m_loan_transaction", "m_client"]
+KEY_TABLES = ["batch_job_instance", "m_loan", "m_loan_transaction", "m_client", "m_group"]
 
 
 @pytest.fixture
@@ -85,7 +85,8 @@ def source(conn):
     yield sid
     cur = conn.cursor()
     conn.rollback()
-    for table in ("raw_batch_job_instance", "raw_m_loan", "raw_m_loan_transaction", "raw_m_client"):
+    for table in ("raw_batch_job_instance", "raw_m_loan", "raw_m_loan_transaction", "raw_m_client",
+                  "raw_m_group"):
         for schema in ("raw", "raw_shadow"):
             cur.execute(f"DELETE FROM {schema}.{table} WHERE source_id = %s", (sid,))
     cur.execute("DELETE FROM meta.entity_change_log WHERE source_id = %s", (sid,))
@@ -262,6 +263,17 @@ def test_client_edits_that_do_not_touch_history_columns_are_not_logged(conn, sou
     assert len(change_log(conn, source)) == base
     apply_events(conn, source, "m_client", cols, [{"id": 1, "office_id": 102, "gender_cv_id": 2, "lsn": 3}])
     assert change_log(conn, source)[-1] == ("client", 1, date(1900, 1, 1))
+
+
+def test_group_office_moves_are_logged_as_group_changes(conn, source):
+    assign(conn, source, "m_group")
+    cols = ["id", "office_id"]
+    apply_events(conn, source, "m_group", cols, [{"id": 1, "office_id": 101, "lsn": 1}])
+    base = len(change_log(conn, source))
+    apply_events(conn, source, "m_group", cols, [{"id": 1, "office_id": 101, "lsn": 2}])
+    assert len(change_log(conn, source)) == base
+    apply_events(conn, source, "m_group", cols, [{"id": 1, "office_id": 102, "lsn": 3}])
+    assert change_log(conn, source)[-1] == ("group", 1, date(1900, 1, 1))
 
 
 def _ready_for_cutover(conn, source, table="batch_job_instance", actor="alice", repo=None):
